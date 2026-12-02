@@ -61,7 +61,7 @@ alias web="w3m duckduckgo.com"
 alias hosts='cat /etc/hosts'
 alias list-ports="netstat -lntu"
 alias filetransfer="rsync -rtvzP"
-alias pingo="ping 0.0.0.0"
+alias pingo="ping 1.1.1.1"
 
 # --- AUDIO
 alias audio="pulsemixer"
