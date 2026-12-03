@@ -27,10 +27,15 @@ slicer = [
 cad = [
 	{ run = "flatpak run org.freecad.FreeCAD %s", orphan = true, desc = "FreeCAD" },
 ]
+browser = [
+	{ run = "firefox %s",       orphan = true, desc = "Firefox" },
+	{ run = "brave-browser %s", orphan = true, desc = "Brave" },
+]
 
 [open]
 prepend_rules = [
 	{ mime = "application/pdf",        use = [ "pdf", "open", "reveal" ] },
+	{ mime = "{text/html,application/xhtml+xml}", use = [ "browser", "edit", "reveal" ] },
 	{ mime = "{audio,video}/*",        use = [ "play", "vlc", "reveal" ] },
 	{ url = "*.{3mf,3MF}",             use = [ "slicer", "cad", "reveal" ] },
 	{ url = "*.{step,STEP,stp,STP}",   use = [ "cad", "slicer", "reveal" ] },
