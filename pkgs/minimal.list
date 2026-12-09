@@ -11,6 +11,7 @@ unzip
 ca-certificates
 less
 man-db
+at
 
 # Shell & editor
 bash-completion
