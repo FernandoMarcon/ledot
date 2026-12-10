@@ -1,6 +1,6 @@
 #!/bin/bash
 # minimal.sh → pkgs/minimal.list: essentials for a working CLI system
-# Also: GitHub CLI repo (newer gh), timezone, en_US.UTF-8 locale, sshd enabled
+# Also: GitHub CLI repo (newer gh), timezone, en_US.UTF-8 locale, sshd enabled, apt takes phased updates (no Pro advert)
 # Usage: bash ~/ledot/setup/minimal.sh
 
 set -euo pipefail
@@ -37,6 +37,22 @@ if ! grep -rq "cli.github.com" /etc/apt/sources.list.d/ 2>/dev/null; then
     echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
         | sudo tee /etc/apt/sources.list.d/github-cli.list > /dev/null
     info "GitHub CLI repo added"
+fi
+
+# ── apt: no phased holds, no Ubuntu Pro ads ──────────────────────────────────
+# Phased updates leave packages "Not upgrading yet due to phasing" for days; take them now
+PHASED_CONF=/etc/apt/apt.conf.d/99ledot-phased-updates
+if [ -f "$PHASED_CONF" ]; then
+    info "apt phased updates already included"
+else
+    echo 'APT::Get::Always-Include-Phased-Updates "true";' | sudo tee "$PHASED_CONF" > /dev/null
+    info "apt phased updates included ($PHASED_CONF)"
+fi
+# "Get more security updates through Ubuntu Pro" on every upgrade: divert the hook (survives package updates)
+ESM_HOOK=/etc/apt/apt.conf.d/20apt-esm-hook.conf
+if [ -f "$ESM_HOOK" ] && ! dpkg-divert --list "$ESM_HOOK" | grep -q .; then
+    sudo dpkg-divert --quiet --rename --divert "${ESM_HOOK}.disabled" --add "$ESM_HOOK"
+    info "Ubuntu Pro apt advert disabled"
 fi
 
 apt_update
