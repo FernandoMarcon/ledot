@@ -27,6 +27,7 @@
 - [x] add to i3: send/get back window to scratchpad
 - [x] add to i3: quick terminal (mod+shift+return)
 - [x] setup correct timezone
+- [ ] add syncthing status in waybar
 
 ### Automations
 automate setup for:
