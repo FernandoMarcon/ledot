@@ -35,6 +35,7 @@ automate setup for:
 - [x] gpg
 - [ ] copy config/ssh_config to ~/.ssh/config
 - [ ] send ssh id to servers
+- [ ] create a way of sync ~/.history/ across computers and servers
 
 ### Pending installs
 i3wm / ricing:
