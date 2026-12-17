@@ -35,6 +35,7 @@ hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd(browser))
 hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(fileManager))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(waybar_launcher))
 hl.bind(mainMod .. " + F7", hl.dsp.exec_cmd(dotfiles .. "/bin/monitor_menu.sh all"))  -- every connected screen back on
+hl.bind(mainMod .. " + ALT + F7", hl.dsp.exec_cmd(dotfiles .. "/bin/monitor_menu.sh"))  -- monitor layout menu
 hl.bind(mainMod .. " + ALT + H", hl.dsp.exec_cmd(terminal .. " -e btop"))
 hl.bind(mainMod .. " + ALT + V", hl.dsp.exec_cmd(terminal .. " -e nvim"))
 hl.bind(mainMod .. " + ALT + N", hl.dsp.exec_cmd("futo-notes-tauri"))

@@ -137,10 +137,20 @@ if (( ${#outputs[@]} >= 2 )); then
     done
 fi
 
+# The launcher theme is an icon grid that cuts long text: one-column list.
+# rofi 2.0 here always draws one row fewer than `lines`, hence the +1.
+LIST_STYLE="
+    configuration { show-icons: false; }
+    window   { width: 640px; }
+    listview { columns: 1; lines: $(( ${#labels[@]} < 15 ? ${#labels[@]} + 1 : 16 )); padding: 10px; fixed-height: true; }
+    element  { orientation: horizontal; padding: 8px 14px; spacing: 0px; }
+    element-text { horizontal-align: 0; }
+"
+
 if (( $# == 0 )); then
     pkill -x rofi && exit 0
     idx="$(printf '%s\n' "${labels[@]}" |
-        rofi -dmenu -i -format i -p "Monitors" -theme "$THEME")" || exit 0
+        rofi -dmenu -i -format i -p "Monitors" -theme "$THEME" -theme-str "$LIST_STYLE")" || exit 0
     [[ -n "$idx" ]] || exit 0
     read -ra args <<<"${actions[idx]}"
     set -- "${args[@]}"
