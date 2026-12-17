@@ -8,6 +8,7 @@
 #   monitor_menu.sh all              every output on, side by side
 #   monitor_menu.sh only NAME        only NAME on
 #   monitor_menu.sh pair A B h|v     A left of B (h) or above B (v), others off
+#   monitor_menu.sh mirror SRC       every other output shows SRC
 #   monitor_menu.sh list             print the menu entries (no rofi)
 #
 # Testing: MONITORS_JSON=file (fake `hyprctl monitors all -j`) and DRY_RUN=1
@@ -59,13 +60,14 @@ lua() {
     if [[ -n "${DRY_RUN:-}" ]]; then echo "$1"; else hyprctl eval "$1" > /dev/null; fi
 }
 
-# enable <name> [position]: turn on with its cached mode (or preferred)
+# enable <name> [position] [mirror-of]: turn on with its cached mode (or
+# preferred). Rules merge, so mirror is always set ("" = stop mirroring).
 enable() {
     local mode="preferred" scale key
     key="$CACHE/$(cache_key "$1")"
     [[ -f "$key" ]] && mode="$(<"$key")"
     scale="$(jq -r --arg n "$1" '.[] | select(.name == $n) | .scale' <<<"$mons")"
-    lua "hl.monitor({ output = \"$1\", disabled = false, mode = \"$mode\", position = \"${2:-auto}\", scale = \"$scale\" })"
+    lua "hl.monitor({ output = \"$1\", disabled = false, mode = \"$mode\", position = \"${2:-auto}\", scale = \"$scale\", mirror = \"${3:-}\" })"
 }
 
 disable() { lua "hl.monitor({ output = \"$1\", disabled = true })"; }
@@ -97,6 +99,15 @@ arrange() {
     done
 }
 
+# mirror <src>: src on at 0x0, every other output mirrors it
+mirror() {
+    local o
+    enable "$1" "0x0"
+    for o in "${outputs[@]}"; do
+        [[ "$o" == "$1" ]] || enable "$o" "auto" "$1"
+    done
+}
+
 # ---- menu: labels[i] runs actions[i] ----
 labels=(); actions=()
 add() { labels+=("$1"); actions+=("$2"); }
@@ -115,6 +126,16 @@ for (( i = 0; i < ${#outputs[@]}; i++ )); do
         add "󰍺  (U) $lb / $la (D)" "pair $b $a v"
     done
 done
+if (( ${#outputs[@]} >= 2 )); then
+    for o in "${outputs[@]}"; do
+        if (( ${#outputs[@]} == 2 )); then
+            for t in "${outputs[@]}"; do [[ "$t" == "$o" ]] || others="$(label "$t")"; done
+        else
+            others="all others"
+        fi
+        add "󰹑  Mirror $(label "$o") → $others" "mirror $o"
+    done
+fi
 
 if (( $# == 0 )); then
     pkill -x rofi && exit 0
@@ -130,6 +151,7 @@ case "$1" in
     all)  arrange h "${outputs[@]}" ;;
     only) arrange h "$2" ;;
     pair) arrange "$4" "$2" "$3" ;;
+    mirror) mirror "$2" ;;
     *)    echo "unknown action: $1" >&2; exit 1 ;;
 esac
 
