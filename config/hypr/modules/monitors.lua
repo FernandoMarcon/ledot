@@ -89,13 +89,15 @@ local function apply_layout()
     end
 end
 
--- Never end up with every output off (e.g. "external only" from
--- bin/monitor_menu.sh, then the external is unplugged): bring the panel back.
+-- Never end up with every output off (e.g. "only X" from bin/monitor_menu.sh,
+-- then X is unplugged): turn every connected output back on.
+local monitor_menu = os.getenv("HOME") .. "/ledot/bin/monitor_menu.sh"
+
 local function ensure_output()
     for _, m in ipairs(hl.get_monitors()) do
         if m.enabled and m.name ~= "FALLBACK" then return end
     end
-    hl.monitor({ output = "eDP-1", disabled = false, mode = "preferred", position = "auto", scale = "1.25" })
+    hl.dispatch(hl.dsp.exec_cmd(monitor_menu .. " all"))
 end
 
 -- Hotplug: wait for the monitor list to settle, then re-layout

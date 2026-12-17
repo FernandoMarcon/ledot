@@ -1,89 +1,136 @@
 #!/bin/bash
-# Pick a monitor layout (laptop panel + one external) from a rofi menu.
-# Applied at runtime via `hyprctl eval`; a config reload goes back to
-# modules/monitors.lua defaults. Usage: monitor_menu.sh [choice-number]
+# Pick a monitor layout from a rofi menu built from whatever is connected
+# (laptop panel or not, any number of outputs). Applied at runtime via
+# `hyprctl eval`; a config reload goes back to modules/monitors.lua defaults.
+#
+# Usage:
+#   monitor_menu.sh                  rofi menu
+#   monitor_menu.sh all              every output on, side by side
+#   monitor_menu.sh only NAME        only NAME on
+#   monitor_menu.sh pair A B h|v     A left of B (h) or above B (v), others off
+#   monitor_menu.sh list             print the menu entries (no rofi)
+#
+# Testing: MONITORS_JSON=file (fake `hyprctl monitors all -j`) and DRY_RUN=1
+# (print the Lua instead of running it).
 
 set -euo pipefail
 
 THEME="$HOME/.config/rofi/type-2/style-15.rasi"
-CACHE="${XDG_RUNTIME_DIR:-/tmp}/monitor_menu"   # last mode seen per monitor
+CACHE="${XDG_RUNTIME_DIR:-/tmp}/monitor_menu"   # last mode seen per output
 mkdir -p "$CACHE"
 
 notify() { notify-send -a "Monitors" "Monitors" "$1" 2>/dev/null || echo "$1" >&2; }
 
-mons="$(hyprctl monitors all -j)"
-laptop="$(jq -r '[.[] | select(.name | test("^(eDP|LVDS)"))][0].name // empty' <<<"$mons")"
-external="$(jq -r '[.[] | select(.name | test("^(eDP|LVDS)") | not)][0].name // empty' <<<"$mons")"
+refresh() {
+    if [[ -n "${MONITORS_JSON:-}" ]]; then mons="$(<"$MONITORS_JSON")"
+    else mons="$(hyprctl monitors all -j)"; fi
+    mons="$(jq '[.[] | select(.name != "FALLBACK")]' <<<"$mons")"
+}
+refresh
 
-# Remember each enabled monitor's mode so re-enabling keeps it (some panels
+# Remember each enabled output's mode so re-enabling keeps it (some panels
 # need a non-preferred mode, e.g. the Dell 2007FP behind its VGA adapter).
-jq -r '.[] | select(.disabled | not) | "\(.name) \(.width)x\(.height)@\(.refreshRate)"' <<<"$mons" |
-    while read -r name mode; do echo "$mode" > "$CACHE/$name"; done
+# Keyed by EDID description, so another screen on the same port starts fresh.
+cache_key() {
+    jq -r --arg n "$1" '.[] | select(.name == $n) | (.description // .name) | gsub("[^A-Za-z0-9._-]"; "_")' <<<"$mons"
+}
+if [[ -z "${DRY_RUN:-}" ]]; then
+    while read -r name mode; do echo "$mode" > "$CACHE/$(cache_key "$name")"; done < <(
+        jq -r '.[] | select(.disabled | not) | "\(.name) \(.width)x\(.height)@\(.refreshRate)"' <<<"$mons")
+fi
 
-if [[ -z "$laptop" || -z "$external" ]]; then
-    notify "Need a laptop panel and an external monitor (found: ${laptop:-none} / ${external:-none})"
+is_laptop() { [[ "$1" =~ ^(eDP|LVDS|DSI) ]]; }
+
+# Externals left to right (current position), laptop panel(s) last
+mapfile -t outputs < <(jq -r '
+    sort_by((.name | test("^(eDP|LVDS|DSI)")), .x, .y) | .[].name' <<<"$mons")
+
+if (( ${#outputs[@]} == 0 )); then
+    notify "No outputs connected"
     exit 1
 fi
 
-options=(
-    "󰌢  Laptop only"
-    "󰍹  External only ($external)"
-    "󰍺  (L) External | Laptop (R)"
-    "󰍺  (L) Laptop | External (R)"
-    "󰍺  (U) Laptop / External (D)"
-    "󰍺  (U) External / Laptop (D)"
-)
+label() {
+    if is_laptop "$1"; then echo "Laptop"
+    else echo "$1 ($(jq -r --arg n "$1" '.[] | select(.name == $n) | .model' <<<"$mons"))"; fi
+}
 
-if [[ -n "${1:-}" ]]; then
-    idx="$1"
-else
-    pkill -x rofi && exit 0
-    idx="$(printf '%s\n' "${options[@]}" |
-        rofi -dmenu -i -format i -p "Monitors" -theme "$THEME")" || exit 0
-fi
-
-lua() { hyprctl eval "$1" > /dev/null; }
+lua() {
+    if [[ -n "${DRY_RUN:-}" ]]; then echo "$1"; else hyprctl eval "$1" > /dev/null; fi
+}
 
 # enable <name> [position]: turn on with its cached mode (or preferred)
 enable() {
-    local mode="preferred" scale
-    [[ -f "$CACHE/$1" ]] && mode="$(<"$CACHE/$1")"
+    local mode="preferred" scale key
+    key="$CACHE/$(cache_key "$1")"
+    [[ -f "$key" ]] && mode="$(<"$key")"
     scale="$(jq -r --arg n "$1" '.[] | select(.name == $n) | .scale' <<<"$mons")"
     lua "hl.monitor({ output = \"$1\", disabled = false, mode = \"$mode\", position = \"${2:-auto}\", scale = \"$scale\" })"
 }
 
 disable() { lua "hl.monitor({ output = \"$1\", disabled = true })"; }
 
-place() { enable "$1" "$2x$3"; }   # place <name> <x> <y>
-
-# Logical size (after scale) of an enabled monitor: prints "W H"
+# Logical size (after scale): prints "W H"
 size() {
-    hyprctl monitors -j | jq -r --arg n "$1" \
-        '.[] | select(.name == $n) | "\((.width / .scale) | round) \((.height / .scale) | round)"'
+    jq -r --arg n "$1" \
+        '.[] | select(.name == $n) | "\((.width / .scale) | round) \((.height / .scale) | round)"' <<<"$mons"
 }
 
-# both <first> <second> <h|v>: first goes left/up, second right/down
-both() {
-    enable "$1"; enable "$2"
-    sleep 0.5
-    read -r w1 h1 < <(size "$1")
-    read -r w2 h2 < <(size "$2")
-    place "$1" 0 0
-    if [[ "$3" == h ]]; then
-        place "$2" "$w1" 0
-    else
-        place "$2" $(( (w1 - w2) / 2 )) "$h1"
-    fi
+# arrange <h|v> <name>...: listed outputs on, in order left->right (h, tops
+# aligned) or top->bottom (v, centred); every other output off. Turn on
+# before turning off, so there is always a screen.
+arrange() {
+    local dir="$1"; shift
+    local n o w h maxw=0 pos=0
+    for n in "$@"; do enable "$n"; done
+    for o in "${outputs[@]}"; do
+        [[ " $* " == *" $o "* ]] || disable "$o"
+    done
+    [[ -z "${DRY_RUN:-}" ]] && sleep 0.5
+    refresh
+    for n in "$@"; do read -r w h < <(size "$n"); (( w > maxw )) && maxw=$w; done
+    for n in "$@"; do
+        read -r w h < <(size "$n")
+        if [[ "$dir" == h ]]; then enable "$n" "${pos}x0"
+        else enable "$n" "$(( (maxw - w) / 2 ))x${pos}"; fi
+        [[ "$dir" == h ]] && pos=$(( pos + w )) || pos=$(( pos + h ))
+    done
 }
 
-case "$idx" in
-    0) enable "$laptop";   disable "$external" ;;
-    1) enable "$external"; disable "$laptop" ;;
-    2) both "$external" "$laptop" h ;;
-    3) both "$laptop" "$external" h ;;
-    4) both "$laptop" "$external" v ;;
-    5) both "$external" "$laptop" v ;;
-    *) exit 1 ;;
+# ---- menu: labels[i] runs actions[i] ----
+labels=(); actions=()
+add() { labels+=("$1"); actions+=("$2"); }
+
+(( ${#outputs[@]} >= 3 )) && add "󰍺  All side by side" "all"
+for o in "${outputs[@]}"; do
+    is_laptop "$o" && icon="󰌢" || icon="󰍹"
+    add "$icon  $(label "$o") only" "only $o"
+done
+for (( i = 0; i < ${#outputs[@]}; i++ )); do
+    for (( j = i + 1; j < ${#outputs[@]}; j++ )); do
+        a="${outputs[i]}"; b="${outputs[j]}"; la="$(label "$a")"; lb="$(label "$b")"
+        add "󰍺  (L) $la | $lb (R)" "pair $a $b h"
+        add "󰍺  (L) $lb | $la (R)" "pair $b $a h"
+        add "󰍺  (U) $la / $lb (D)" "pair $a $b v"
+        add "󰍺  (U) $lb / $la (D)" "pair $b $a v"
+    done
+done
+
+if (( $# == 0 )); then
+    pkill -x rofi && exit 0
+    idx="$(printf '%s\n' "${labels[@]}" |
+        rofi -dmenu -i -format i -p "Monitors" -theme "$THEME")" || exit 0
+    [[ -n "$idx" ]] || exit 0
+    read -ra args <<<"${actions[idx]}"
+    set -- "${args[@]}"
+fi
+
+case "$1" in
+    list) for i in "${!labels[@]}"; do printf '%-50s -> %s\n' "${labels[i]}" "${actions[i]}"; done; exit 0 ;;
+    all)  arrange h "${outputs[@]}" ;;
+    only) arrange h "$2" ;;
+    pair) arrange "$4" "$2" "$3" ;;
+    *)    echo "unknown action: $1" >&2; exit 1 ;;
 esac
 
 # Re-run the workspace layout from modules/monitors.lua
