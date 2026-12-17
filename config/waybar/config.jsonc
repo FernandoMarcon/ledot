@@ -13,6 +13,7 @@
         "custom/cava"
     ],
     "modules-right": [
+        "custom/monitors",
         "battery",
         "network",
         "cpu",
@@ -32,6 +33,11 @@
                 "suspend": "systemctl suspend",
                 "hibernate": "systemctl hibernate"
             }
+    },
+    "custom/monitors": {
+        "format": "󰍺 ",
+        "tooltip-format": "Monitor layout",
+        "on-click": "$HOME/ledot/bin/monitor_menu.sh"
     },
     "clock": {
         "format": "{:%H:%M}  ",

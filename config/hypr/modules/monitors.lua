@@ -89,10 +89,22 @@ local function apply_layout()
     end
 end
 
+-- Never end up with every output off (e.g. "external only" from
+-- bin/monitor_menu.sh, then the external is unplugged): bring the panel back.
+local function ensure_output()
+    for _, m in ipairs(hl.get_monitors()) do
+        if m.enabled and m.name ~= "FALLBACK" then return end
+    end
+    hl.monitor({ output = "eDP-1", disabled = false, mode = "preferred", position = "auto", scale = "1.25" })
+end
+
 -- Hotplug: wait for the monitor list to settle, then re-layout
 local function schedule_layout()
-    hl.timer(apply_layout, { timeout = 500, type = "oneshot" })
+    hl.timer(function() ensure_output(); apply_layout() end, { timeout = 500, type = "oneshot" })
 end
+
+-- Called by bin/monitor_menu.sh (hyprctl eval) after changing the layout
+relayout_workspaces = schedule_layout
 
 -- Now, and again once host overrides (monitors.<hostname>.lua) have taken effect
 apply_layout()
