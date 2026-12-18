@@ -3,33 +3,12 @@
  *
  * The precedence of the user style is lower than that of the website so
  * every rule needs !important to win.
+ *
+ * No global "forced dark" rules here: overriding background/color on `*`
+ * made overlay layers opaque (YouTube video black, typed text hidden under
+ * inputs' decorative layers, flicker on Material sites like NotebookLM).
+ * Dark pages come from `set dark-mode=true` (prefers-color-scheme) instead.
  */
-
-/* ── Forced dark pages ─────────────────────────────────────────────────── */
-*,div,pre,textarea,body,input,td,tr,p {
-    background-color: #1d2021 !important;
-    background-image: none !important;
-    color: #d4be98 !important;
-}
-h1,h2,h3,h4 {
-    background-color: #1d2021 !important;
-    color: #7daea3 !important;
-}
-a {
-    color: #89b482 !important;
-}
-a:hover,a:focus {
-    color: #d8a657 !important;
-}
-a:visited {
-    color: #d3869b !important;
-}
-img {
-    opacity: .5;
-}
-img:hover {
-    opacity: 1;
-}
 
 /* ── Hint mode ─────────────────────────────────────────────────────────── */
 span[vimbhint^='label'] {

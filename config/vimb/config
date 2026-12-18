@@ -77,3 +77,13 @@ set input-error-css=color:#ea6962;background-color:#1d2021;font:500 11pt Iosevka
 set status-css=color:#d8a657;background-color:#282828;font:500 11pt Iosevka Nerd Font Propo;
 set status-ssl-css=color:#a9b665;background-color:#282828;font:500 11pt Iosevka Nerd Font Propo;
 set status-ssl-invalid-css=color:#ea6962;background-color:#282828;font:500 11pt Iosevka Nerd Font Propo;
+
+# Ask sites for their native dark theme (prefers-color-scheme: dark) instead
+# of forcing colors via style.css, which breaks overlays/video/inputs.
+set dark-mode=true
+
+# Media: YouTube needs MediaSource; allow inline playback and WebAudio.
+set mediasource=true
+set media-playback-allows-inline=true
+set webaudio=true
+set site-specific-quirks=true
