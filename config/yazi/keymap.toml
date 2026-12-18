@@ -1,0 +1,7 @@
+# yazi keymap overrides. Defaults: https://yazi-rs.github.io/docs/configuration/keymap
+
+[mgr]
+prepend_keymap = [
+	# Enter: dir -> cd into it (not $EDITOR); file -> default app (xdg-open). O still offers edit/others
+	{ on = "<Enter>", run = "plugin smart-enter", desc = "Enter dir or open file with default app" },
+]

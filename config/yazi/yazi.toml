@@ -27,6 +27,22 @@ slicer = [
 cad = [
 	{ run = "flatpak run org.freecad.FreeCAD %s", orphan = true, desc = "FreeCAD" },
 ]
+nvim = [
+	{ run = "nvim %s", block = true, desc = "nvim" },
+]
+json = [
+	{ run = "nvim -c 'setl foldmethod=syntax foldlevel=2' %s", block = true, desc = "nvim (folded: za/zR/zM)" },
+	{ run = "jq -C . %s1 | less -R", block = true, desc = "jq | less (pretty, read-only)" },
+]
+calc = [
+	{ run = "localc %s", orphan = true, desc = "LibreOffice Calc" },
+]
+inkscape = [
+	{ run = "inkscape %s", orphan = true, desc = "Inkscape" },
+]
+image = [
+	{ run = "flatpak run com.github.PintaProject.Pinta %s", orphan = true, desc = "Pinta" },
+]
 browser = [
 	{ run = "firefox %s",       orphan = true, desc = "Firefox" },
 	{ run = "brave-browser %s", orphan = true, desc = "Brave" },
@@ -41,6 +57,16 @@ prepend_rules = [
 	{ url = "*.{stl,STL}",             use = [ "slicer", "cad", "reveal" ] },
 	{ url = "*.{step,STEP,stp,STP}",   use = [ "cad", "slicer", "reveal" ] },
 	{ url = "*.{FCStd,fcstd,FCSTD}",   use = [ "cad", "reveal" ] },
+	{ url = "*.{csv,CSV,tsv,TSV,xls,xlsx,xlsm,ods,fods}", use = [ "calc", "nvim", "reveal" ] },
+	{ mime = "{text/csv,text/tab-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet}", use = [ "calc", "nvim", "reveal" ] },
+	{ url = "*.{json,jsonl,geojson,ipynb}", use = [ "json", "open", "reveal" ] },
+	{ mime = "application/json",       use = [ "json", "open", "reveal" ] },
+	{ mime = "image/svg+xml",          use = [ "inkscape", "browser", "nvim", "reveal" ] },
+	{ mime = "image/*",                use = [ "image", "open", "reveal" ] },
+	# text & code (text/x-python, application/x-sh, xml, yaml, toml...) and empty files -> nvim
+	{ mime = "{text/*,inode/empty,application/javascript,application/x-sh,application/x-shellscript,application/xml,application/toml,application/yaml,application/x-yaml,application/x-perl,application/x-ruby,application/x-php,application/sql,application/x-subrip}", use = [ "nvim", "open", "reveal" ] },
+	# everything else: default app first, nvim second (yazi default puts edit first)
+	{ url = "*",                       use = [ "open", "nvim", "reveal" ] },
 ]
 
 # 3D models: plugins/model.yazi (3MF/FCStd/G-code embedded thumbnail, else f3d render; G-code w/o thumbnail -> text)
