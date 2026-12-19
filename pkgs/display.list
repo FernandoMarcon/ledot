@@ -4,3 +4,5 @@ brightnessctl
 grim
 slurp
 hyprpicker
+# xhost: lets root GUI apps (sudo gparted) use Xwayland
+x11-xserver-utils

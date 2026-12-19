@@ -14,6 +14,8 @@ hl.on("hyprland.start", function ()
     hl.exec_cmd(config .. "/waybar/scripts/launch.sh")
     -- Night light schedule: hypr/hyprsunset.conf
     hl.exec_cmd("hyprsunset")
+    -- Let root GUI apps (sudo gparted, etc.) open on Xwayland; local root user only
+    hl.exec_cmd("xhost +si:localuser:root")
     -- hl.exec_cmd("quickshell")
     -- Bluetooth tray applet only on machines with an adapter
     hl.exec_cmd(dotfiles .. "/bin/get_bluetooth.sh && blueman-applet")
